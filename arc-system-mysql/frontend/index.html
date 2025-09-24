@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RARC Vendor Data Collection</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <link rel="icon" type="image/x-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'></text></svg>">
+</head>
+<body>
+    <!-- LOGIN SCREEN -->
+    <div id="loginScreen" class="screen active">
+        <div class="login-container">
+            <div class="login-form">
+                <div class="login-header">
+                    <h1>RARC</h1>
+                    <p>Vendor Data Collection</p>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">User ID</label>
+                    <input type="text" id="userId" class="form-control" placeholder="Enter your User ID" autocomplete="username">
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Password</label>
+                    <input type="password" id="password" class="form-control" placeholder="Enter your password" autocomplete="current-password">
+                </div>
+
+                <button onclick="login()" class="btn btn--primary btn--full-width">
+                    <span class="btn-text">LOGIN</span>
+                    <span class="btn-loader hidden">🔄 Logging in...</span>
+                </button>
+
+                <div id="loginError" class="error-message hidden"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- VENDOR DASHBOARD -->
+    <div id="vendorScreen" class="screen">
+        <nav class="navbar">
+            <div class="nav-brand">
+                <span class="brand-icon"></span>
+                ARC Vendor Portal
+            </div>
+            <div class="nav-user">
+                <span class="user-welcome">Welcome, <strong id="currentVendorName">Vendor</strong></span>
+                <button onclick="refreshVendorData()" class="btn btn--refresh" title="Refresh Data">🔄</button>
+                <button onclick="logout()" class="btn btn--secondary">Logout</button>
+            </div>
+        </nav>
+
+        <div class="container">
+            <h2>Vendor Dashboard</h2>
+
+            <!-- Vendor Statistics -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon"></div>
+                    <div class="stat-content">
+                        <div class="stat-number" id="vendorSubmissions">0</div>
+                        <div class="stat-label">Total Submissions</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon"></div>
+                    <div class="stat-content">
+                        <div class="stat-number" id="vendorTotalRecords">0</div>
+                        <div class="stat-label">Total Records</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon"></div>
+                    <div class="stat-content">
+                        <div class="stat-number" id="vendorTotalPOS">₹0</div>
+                        <div class="stat-label">Total Collection</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon"></div>
+                    <div class="stat-content">
+                        <div class="stat-number" id="vendorLastDate">-</div>
+                        <div class="stat-label">Last Upload</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- File Upload Section -->
+            <div class="upload-section">
+                <div class="upload-zone" onclick="document.getElementById('collectionFileInput').click()" id="collectionUploadZone">
+                    <div class="upload-icon"></div>
+                    <h3> Collection File</h3>
+                    <p>Required columns: <strong>Agency, Date, Account ID, Collection</strong></p>
+                    <p class="file-formats">Supported: .xlsx, .xls, .csv</p>
+                    <input type="file" id="collectionFileInput" accept=".xlsx,.xls,.csv" style="display: none;" onchange="handleCollectionFileUpload(event)">
+                </div>
+
+                <div class="upload-zone" onclick="document.getElementById('actionCodeFileInput').click()" id="actionCodeUploadZone">
+                    <div class="upload-icon"></div>
+                    <h3> Action Code File</h3>
+                    <p>Required columns: <strong>Agency, Date, Account ID, Action Code, Amount</strong></p>
+                    <p class="file-formats">Supported: .xlsx, .xls, .csv</p>
+                    <input type="file" id="actionCodeFileInput" accept=".xlsx,.xls,.csv" style="display: none;" onchange="handleActionCodeFileUpload(event)">
+                </div>
+            </div>
+
+            <!-- Collection File Preview -->
+            <div id="collectionPreview" class="preview-section hidden">
+                <h3>Collection Data Preview</h3>
+                <div class="preview-stats">
+                    <span class="preview-count" id="collectionPreviewCount">0 records</span>
+                    <span class="preview-total" id="collectionPreviewTotal">Total: ₹0</span>
+                </div>
+                <div class="table-container">
+                    <table class="data-table">
+<thead>
+    <tr>
+        <th>Agency</th>
+        <th>Date</th>
+        <th>Account ID</th>
+        <th>Collection</th>
+    </tr>
+</thead>
+                        <tbody id="collectionPreviewTable"></tbody>
+                    </table>
+                </div>
+                <div class="validation-actions">
+                    <button onclick="clearCollectionUpload()" class="btn btn--secondary"> Cancel</button>
+                    <button onclick="submitCollectionData()" class="btn btn--primary">SUBMIT</button>
+                </div>
+            </div>
+
+            <!-- Action Code File Preview -->
+            <div id="actionCodePreview" class="preview-section hidden">
+                <h3>Action Code Data Preview</h3>
+                <div class="preview-stats">
+                    <span class="preview-count" id="actionCodePreviewCount">0 records</span>
+                    <span class="preview-total" id="actionCodePreviewTotal">Total: ₹0</span>
+                </div>
+                <div class="table-container">
+                    <table class="data-table">
+<thead>
+    <tr>
+        <th>Agency</th>
+        <th>Date</th>
+        <th>Account ID</th>
+        <th>Action Code</th>
+        <th>Amount</th>
+    </tr>
+</thead>
+                        <tbody id="actionCodePreviewTable"></tbody>
+                    </table>
+                </div>
+                <div class="validation-actions">
+                    <button onclick="clearActionCodeUpload()" class="btn btn--secondary">❌ Cancel</button>
+                    <button onclick="submitActionCodeData()" class="btn btn--primary">⚡ SUBMIT </button>
+                </div>
+            </div>
+
+            <!-- Submission History -->
+            <div class="admin-table-section">
+                <div class="admin-controls">
+                    <h3>Submission History</h3>
+                    <button onclick="refreshVendorData()" class="btn btn--primary">🔄 Refresh</button>
+                </div>
+                <div class="table-container">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>File Type</th>
+                                <th>Records</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="submissionsTable"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ADMIN DASHBOARD -->
+    <div id="adminScreen" class="screen">
+        <nav class="navbar">
+            <div class="nav-brand">
+                <span class="brand-icon"></span>
+                RARC Admin Portal
+            </div>
+            <div class="nav-user">
+                <span class="user-welcome">Welcome, <strong> RARC Administrator</strong></span>
+                <button onclick="refreshAdminData()" class="btn btn--refresh" title="Refresh Data">🔄</button>
+                <button onclick="showDashboardPage()" class="btn btn--primary">Charts</button>
+                <button onclick="logout()" class="btn btn--secondary">Logout</button>
+            </div>
+        </nav>
+
+        <div class="container">
+            <h2>Admin Overview</h2>
+
+            <!-- Admin Statistics -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon"></div>
+                    <div class="stat-content">
+                        <div class="stat-number" id="adminCollectionRecords">0</div>
+                        <div class="stat-label">Collection Records</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon"></div>
+                    <div class="stat-content">
+                        <div class="stat-number" id="adminActionRecords">0</div>
+                        <div class="stat-label">Action Records</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon"></div>
+                    <div class="stat-content">
+                        <div class="stat-number" id="adminTotalAgencies">0</div>
+                        <div class="stat-label">Total Agencies</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon"></div>
+                    <div class="stat-content">
+                        <div class="stat-number" id="adminTotalCollection">₹0</div>
+                        <div class="stat-label">Total Collection</div>
+                    </div>
+                </div>
+                <div class="stat-card danger">
+                    <div class="stat-content">
+                        <button onclick="resetAdminData()" class="btn btn--danger btn--full-width">🗑️ Reset All Data</button>
+                        <div class="stat-label"> Permanent Action</div>
+                    </div>
+                </div>
+            </div>
+
+<!-- Collection Data Section -->
+<div class="admin-table-section">
+    <div class="admin-controls">
+        <h3> Collection Data</h3>
+        <div class="controls-group">
+            <input type="date" id="collectionDateFilter" placeholder="Filter by Upload Date">
+            <button onclick="clearCollectionFilter()" class="btn btn--secondary">Clear Filter</button>
+            <button onclick="exportCollectionData()" class="btn btn--primary"> Export CSV</button>
+        </div>
+    </div>
+    <div class="table-container">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Ref.ID</th>
+                    <th>Agency</th>
+                    <th>Date</th>
+                    <th>Account ID</th>
+                    <th>Collection</th>
+                    <th>Upload Date</th>
+                </tr>
+            </thead>
+            <tbody id="collectionDataTable"></tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Action Code Data Section -->
+<div class="admin-table-section">
+    <div class="admin-controls">
+        <h3>Action Code Data</h3>
+        <div class="controls-group">
+            <input type="date" id="actionCodeDateFilter" placeholder="Filter by Upload Date">
+            <button onclick="clearActionCodeFilter()" class="btn btn--secondary">Clear Filter</button>
+            <button onclick="exportActionCodeData()" class="btn btn--primary">📥 Export CSV</button>
+        </div>
+    </div>
+    <div class="table-container">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Ref.ID</th>
+                    <th>Agency</th>
+                    <th>Date</th>
+                    <th>Account ID</th>
+                    <th>Action Code</th>
+                    <th>Amount</th>
+                    <th>Upload Date</th>
+                </tr>
+            </thead>
+            <tbody id="actionCodeDataTable"></tbody>
+        </table>
+    </div>
+</div>
+
+            <!-- Agency Summary Section -->
+            <div class="admin-table-section">
+                <div class="admin-controls">
+                    <h3>Agency Summary</h3>
+                    <div class="controls-group">
+                        <button onclick="exportAgencySummary()" class="btn btn--primary">📥 Export CSV</button>
+                    </div>
+                </div>
+                <div class="table-container">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Agency</th>
+                                <th>Total Collection</th>
+                                <th>Unique Accounts</th>
+                            </tr>
+                        </thead>
+                        <tbody id="agencySummaryTable"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- DASHBOARD VISUALIZATION PAGE -->
+    <div id="dashboardPage" class="screen">
+        <nav class="navbar">
+            <div class="nav-brand">
+                <span class="brand-icon"></span>
+                ARC Data Visualization
+            </div>
+            <div class="nav-user">
+                <span class="user-welcome">Data Analytics Dashboard</span>
+                <button onclick="refreshCharts()" class="btn btn--refresh" title="Refresh Charts">🔄</button>
+                <button onclick="showAdminScreen()" class="btn btn--secondary" > Back to Admin</button>
+                <button onclick="logout()" class="btn btn--secondary">Logout</button>
+            </div>
+        </nav>
+
+        <div class="container">
+            <h2> Data Visualization Dashboard</h2>
+
+            <!-- Charts Container -->
+            <div class="charts-grid">
+                <div class="chart-card">
+                    <h3>Collection by Agency</h3>
+                    <canvas id="collectionChart"></canvas>
+                </div>
+                <div class="chart-card">
+                    <h3> Action Code Distribution</h3>
+                    <canvas id="actionCodeChart"></canvas>
+                </div>
+                <div class="chart-card">
+                    <h3>Accounts per Agency</h3>
+                    <canvas id="agencyChart"></canvas>
+                </div>
+                <div class="chart-card">
+                    <h3> Monthly Trends</h3>
+                    <canvas id="trendsChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SUCCESS MESSAGE -->
+    <div id="successMessage" class="success-message hidden">
+        <div class="success-content">
+            <h3>✅ Success!</h3>
+            <p id="successText">Operation completed successfully!</p>
+            <button onclick="hideSuccessMessage()" class="btn btn--primary">Continue</button>
+        </div>
+    </div>
+
+    <!-- LOADING SPINNER -->
+    <div id="loadingSpinner" class="loading-overlay hidden">
+        <div class="loading-content">
+            <div class="spinner"></div>
+            <p>Processing request...</p>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+
+    <footer class="page-footer">
+        <div class="footer-content">
+            <p> Made By Ansh | RARC Vendor Data Collection</p>
+        </div>
+    </footer>
+</body>
+</html>
